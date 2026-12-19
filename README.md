@@ -1,24 +1,6 @@
 # Artifact watcher
 
-TypeScript frontend project for Artifact watcher, with tooling for SvelteKit, Svelte, and Vite.
-
-## Project status
-
-The Connect button calls `POST /api/login` with a JSON body containing `username` and `password`. A local mock endpoint validates these against `src/lib/server/fixtures/credentials.json`, with a 500 ms delay to simulate a backend call. Successful login opens the repository workspace; incorrect credentials display an error.
-
-### Mock login
-
-Use any of these demo accounts. Edit `src/lib/server/fixtures/credentials.json` to add or change credentials:
-
-```json
-[
-  { "username": "demo", "password": "matrix" },
-  { "username": "neo", "password": "white-rabbit" },
-  { "username": "trinity", "password": "follow-the-code" }
-]
-```
-
-The fixture is imported only by server code. `mockLogin` in `src/lib/server/mock-auth.ts` performs validation; `src/routes/api/login/+server.ts` returns 200 on success, 401 for incorrect credentials, and 400 for malformed requests. This is a demo login, with no session cookie or authorization; connection state stays in memory and refreshing returns to the login view. To integrate a real backend, replace the mock route or update the endpoint in `src/lib/api/auth.ts`.
+Artifact watcher is a SvelteKit and TypeScript frontend for reviewing repository reports. The workspace shows memory leaks, unit tests, coverage, benchmarks, and stress tests.
 
 ## Requirements
 
@@ -40,7 +22,7 @@ Start the development server:
 npm run dev
 ```
 
-Use the local URL printed by Vite to open the application.
+Open the local URL printed by Vite. To sign in with **Connect**, start the separate authentication backend on port 7777 and use an account it recognizes.
 
 Alternatively, run the bootstrap script:
 
@@ -49,6 +31,34 @@ sh bootstrap.sh
 ```
 
 The script runs `npm install` when the lockfile is missing, or `npm ci` when the lockfile exists and `node_modules` is absent. It then starts Vite with `--host 0.0.0.0`, making the server listen on all network interfaces. If both the lockfile and `node_modules` already exist, installation is skipped; run `npm ci` yourself when dependencies change.
+
+## Authentication
+
+**Connect** sends a JSON `POST` request to `http://localhost:7777/api/login`. The client maps the Login and Password fields to the following keys.
+
+```json
+{ "email": "user@example.com", "pwd": "example-password" }
+```
+
+Any 2xx response opens the workspace. A 401 or 403 shows an incorrect credentials message. If the browser cannot reach the server, check the backend address in [auth.ts](src/lib/api/auth.ts) and the backend's CORS settings. The request uses `credentials: "include"`, so the backend must allow credentialed requests from the exact frontend origin printed by Vite.
+
+### Testing the local mock
+
+The [SvelteKit mock route](src/routes/api/login/+server.ts) runs independently of **Connect**. To test it directly, use the Vite port shown in your terminal.
+
+```sh
+curl -i http://localhost:5173/api/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"neo","password":"white-rabbit"}'
+```
+
+The mock checks [fixture accounts](src/lib/server/fixtures/credentials.json) and returns 200 on success, 401 for incorrect credentials, or 400 for malformed requests. It creates no session. To use it from the UI, change the fetch target in [auth.ts](src/lib/api/auth.ts) to the relative path `/api/login` and serialize `{ username, password }`.
+
+## Report data
+
+[ConnectedPage.svelte](src/lib/components/ConnectedPage.svelte) imports HTML files from [reports/](reports/). Valgrind, Doctest, and LCOV reports live at the top level. Benchmark and stress test reports live in `reports/customs/`. The workspace marks stress testing as demo data.
+
+To update a deployed report, replace the corresponding HTML file and rebuild the frontend. If the report layout changes, check the metric extraction in [report-summary.ts](src/lib/report-summary.ts).
 
 ## Available scripts
 
@@ -97,6 +107,12 @@ npm run docs
 
 ```text
 .
+├── bootstrap.sh       # Install dependencies if needed and start Vite
+├── reports/           # HTML reports bundled with the frontend
+├── src/
+│   ├── css/           # Application and report styles
+│   ├── lib/           # Components, API client, mock login, and report parsing
+│   └── routes/        # Main page and mock login endpoint
 ├── LICENSE            # MIT license
 ├── package.json       # npm scripts and development dependencies
 ├── package-lock.json  # Locked dependency versions
